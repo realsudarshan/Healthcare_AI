@@ -1,15 +1,30 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import {
   deleteVerificationToken,
   getVerificationToken,
   updateUserEmailVerified,
 } from "@/lib/db/queries";
 
-export default async function VerifyEmailPage({
-  searchParams,
-}: {
+type VerifyEmailProps = {
   searchParams: Promise<{ token?: string }>;
-}) {
+};
+
+export default function VerifyEmailPage({ searchParams }: VerifyEmailProps) {
+  return (
+    <Suspense
+      fallback={
+        <p className="text-center text-sm text-muted-foreground">
+          Verifying your email…
+        </p>
+      }
+    >
+      <VerifyEmail searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function VerifyEmail({ searchParams }: VerifyEmailProps) {
   const resolvedParams = await searchParams;
   const { token } = resolvedParams;
 
