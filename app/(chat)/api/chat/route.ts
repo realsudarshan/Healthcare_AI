@@ -169,7 +169,7 @@ export async function POST(request: Request) {
 
     const chat = await getChatById({ id });
     let messagesFromDb: DBMessage[] = [];
-    let titlePromise: Promise<string> | null = null;
+    let titlePromise: Promise<string | null> | null = null;
 
     if (chat) {
       if (chat.userId !== session.user.id) {
@@ -185,7 +185,12 @@ export async function POST(request: Request) {
       });
 
       if (created) {
-        titlePromise = generateTitleFromUserMessage({ message });
+        titlePromise = generateTitleFromUserMessage({ message }).catch(
+          (error) => {
+            console.error("Failed to generate chat title:", error);
+            return null;
+          }
+        );
       } else {
         // Lost an insert race — re-read to confirm ownership before continuing.
         const existing = await getChatById({ id });
@@ -396,12 +401,10 @@ export async function POST(request: Request) {
         );
 
         if (titlePromise) {
-          try {
-            const title = await titlePromise;
+          const title = await titlePromise;
+          if (title) {
             dataStream.write({ data: title, type: "data-chat-title" });
             updateChatTitleById({ chatId: id, title });
-          } catch {
-            /* non-fatal */
           }
         }
       },

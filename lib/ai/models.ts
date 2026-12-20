@@ -1,9 +1,9 @@
-export const DEFAULT_CHAT_MODEL = "mixroute/gpt-4o-mini";
+export const DEFAULT_CHAT_MODEL = "mixroute/gpt-4.1-mini";
 
 export const titleModel = {
   description: "Fast model for title generation",
-  id: "groq/llama-3.1-8b-instant",
-  name: "Llama 3.1 8B Instant",
+  id: "groq/qwen/qwen3.8-27b",
+  name: "Qwen 3.8 27B",
   provider: "groq",
 };
 
@@ -56,27 +56,21 @@ export function toProviderModelId(modelId: string) {
 
 export const chatModels: ChatModel[] = [
   {
-    description: "OpenAI GPT-4o mini via MixRoute (vision + tools)",
-    id: "mixroute/gpt-4o-mini",
-    name: "GPT-4o mini (MixRoute)",
-    provider: "mixroute",
-  },
-  {
-    description: "OpenAI GPT-4.1 mini via MixRoute",
+    description: "OpenAI GPT-4.1 mini via MixRoute (vision + tools)",
     id: "mixroute/gpt-4.1-mini",
     name: "GPT-4.1 mini (MixRoute)",
     provider: "mixroute",
   },
   {
-    description: "Google Gemini 2.5 Flash via MixRoute (vision)",
-    id: "mixroute/gemini-2.5-flash",
-    name: "Gemini 2.5 Flash (MixRoute)",
+    description: "OpenAI GPT-4o via MixRoute (vision + tools)",
+    id: "mixroute/gpt-4o",
+    name: "GPT-4o (MixRoute)",
     provider: "mixroute",
   },
   {
-    description: "Anthropic Claude Haiku 4.5 via MixRoute",
-    id: "mixroute/claude-haiku-4-5",
-    name: "Claude Haiku 4.5 (MixRoute)",
+    description: "Google Gemini 3.5 Flash Lite via MixRoute (vision)",
+    id: "mixroute/gemini-3.5-flash-lite",
+    name: "Gemini 3.5 Flash Lite (MixRoute)",
     provider: "mixroute",
   },
   {
@@ -86,9 +80,9 @@ export const chatModels: ChatModel[] = [
     provider: "mixroute",
   },
   {
-    description: "Vision + tools — upload X-rays and images (Groq Qwen 3.6)",
-    id: "groq/qwen/qwen3.6-27b",
-    name: "Qwen 3.6 27B Vision (Groq)",
+    description: "Vision + tools — upload X-rays and images (Groq Qwen 3.8)",
+    id: "groq/qwen/qwen3.8-27b",
+    name: "Qwen 3.8 27B Vision (Groq)",
     provider: "groq",
   },
   {
@@ -99,32 +93,32 @@ export const chatModels: ChatModel[] = [
     provider: "langchain",
   },
   {
-    description: "Fast Groq chat model with tool use (text only)",
-    id: "groq/llama-3.3-70b-versatile",
-    name: "Llama 3.3 70B (Groq)",
+    description: "Fast Groq reasoning model with tool use (text only)",
+    id: "groq/openai/gpt-oss-120b",
+    name: "GPT-OSS 120B (Groq)",
     provider: "groq",
   },
   {
     description: "Very fast Groq model for quick replies (text only)",
-    id: "groq/llama-3.1-8b-instant",
-    name: "Llama 3.1 8B Instant (Groq)",
+    id: "groq/openai/gpt-oss-20b",
+    name: "GPT-OSS 20B (Groq)",
     provider: "groq",
   },
 ];
 
 const STATIC_CAPABILITIES: Record<string, ModelCapabilities> = {
-  "groq/llama-3.1-8b-instant": {
-    reasoning: false,
-    tools: true,
-    vision: false,
-  },
-  "groq/llama-3.3-70b-versatile": {
-    reasoning: false,
-    tools: true,
-    vision: false,
-  },
-  "groq/qwen/qwen3.6-27b": {
+  "groq/openai/gpt-oss-20b": {
     reasoning: true,
+    tools: true,
+    vision: false,
+  },
+  "groq/openai/gpt-oss-120b": {
+    reasoning: true,
+    tools: true,
+    vision: false,
+  },
+  "groq/qwen/qwen3.8-27b": {
+    reasoning: false,
     tools: true,
     vision: true,
   },
@@ -133,17 +127,12 @@ const STATIC_CAPABILITIES: Record<string, ModelCapabilities> = {
     tools: true,
     vision: false,
   },
-  "mixroute/claude-haiku-4-5": {
-    reasoning: false,
-    tools: true,
-    vision: true,
-  },
   "mixroute/deepseek-v4-flash": {
     reasoning: false,
     tools: true,
     vision: false,
   },
-  "mixroute/gemini-2.5-flash": {
+  "mixroute/gemini-3.5-flash-lite": {
     reasoning: false,
     tools: true,
     vision: true,
@@ -153,7 +142,7 @@ const STATIC_CAPABILITIES: Record<string, ModelCapabilities> = {
     tools: true,
     vision: true,
   },
-  "mixroute/gpt-4o-mini": {
+  "mixroute/gpt-4o": {
     reasoning: false,
     tools: true,
     vision: true,
