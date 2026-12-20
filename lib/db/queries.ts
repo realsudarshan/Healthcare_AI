@@ -11,6 +11,7 @@ import {
   inArray,
   lt,
   type SQL,
+  sql,
 } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
@@ -246,6 +247,18 @@ export async function saveMessages({ messages }: { messages: DBMessage[] }) {
     throw new ChatbotError("bad_request:database", {
       cause: error,
     });
+  }
+}
+
+/** Saves messages, skipping any already stored by an earlier attempt. */
+export async function saveNewMessages({ messages }: { messages: DBMessage[] }) {
+  try {
+    return await db
+      .insert(message)
+      .values(messages)
+      .onConflictDoNothing({ target: message.id });
+  } catch (error) {
+    throw new ChatbotError("bad_request:database", { cause: error });
   }
 }
 
@@ -559,7 +572,9 @@ export async function getMessageCountByUserId({
         and(
           eq(chat.userId, id),
           gte(message.createdAt, cutoffTime),
-          eq(message.role, "user")
+          eq(message.role, "user"),
+          // Spoken turns have their own limits; see lib/voice.
+          sql`${message.parts}->0->'providerMetadata'->'voice' is null`
         )
       )
       .execute();

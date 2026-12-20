@@ -5,6 +5,7 @@ import type { UIMessage } from "ai";
 import equal from "fast-deep-equal";
 import {
   ArrowUpIcon,
+  AudioLinesIcon,
   BrainIcon,
   EyeIcon,
   LockIcon,
@@ -88,6 +89,7 @@ function PureMultimodalInput({
   selectedVisibilityType,
   selectedModelId,
   onModelChange,
+  onStartVoice,
   editingMessage,
   onCancelEdit,
   isLoading,
@@ -108,6 +110,7 @@ function PureMultimodalInput({
   selectedVisibilityType: VisibilityType;
   selectedModelId: string;
   onModelChange?: (modelId: string) => void;
+  onStartVoice?: () => void;
   editingMessage?: ChatMessage | null;
   onCancelEdit?: () => void;
   isLoading?: boolean;
@@ -174,6 +177,12 @@ function PureMultimodalInput({
     recognition.start();
     setIsListening(true);
   }, [isListening, setInput]);
+
+  const handleStartVoice = useCallback(() => {
+    recognitionRef.current?.stop();
+    onStartVoice?.();
+  }, [onStartVoice]);
+
   useEffect(() => {
     if (!hasAutoFocused.current && width) {
       const timer = setTimeout(() => {
@@ -653,6 +662,32 @@ function PureMultimodalInput({
                 {isListening ? "Stop listening" : "Voice input"}
               </TooltipContent>
             </Tooltip>
+            {onStartVoice ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    aria-label="Talk to the voice assistant"
+                    className="h-7 w-7 rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    data-testid="voice-start-button"
+                    disabled={
+                      isLoading ||
+                      Boolean(editingMessage) ||
+                      status === "submitted" ||
+                      status === "streaming"
+                    }
+                    onClick={handleStartVoice}
+                    size="icon"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <AudioLinesIcon className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  Talk to the voice assistant
+                </TooltipContent>
+              </Tooltip>
+            ) : null}
             <ModelSelectorCompact
               onModelChange={onModelChange}
               selectedModelId={selectedModelId}
@@ -708,6 +743,9 @@ export const MultimodalInput = memo(
       return false;
     }
     if (prevProps.isLoading !== nextProps.isLoading) {
+      return false;
+    }
+    if (prevProps.onStartVoice !== nextProps.onStartVoice) {
       return false;
     }
     if (prevProps.messages.length !== nextProps.messages.length) {

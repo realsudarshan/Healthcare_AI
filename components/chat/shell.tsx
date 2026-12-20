@@ -7,6 +7,7 @@ import {
   useArtifact,
   useArtifactSelector,
 } from "@/hooks/use-artifact";
+import { useVoiceAgent } from "@/hooks/use-voice-agent";
 import type { Attachment, ChatMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Artifact } from "./artifact";
@@ -15,6 +16,7 @@ import { DataStreamHandler } from "./data-stream-handler";
 import { submitEditedMessage } from "./message-editor";
 import { Messages } from "./messages";
 import { MultimodalInput } from "./multimodal-input";
+import { VoicePanel } from "./voice-panel";
 
 export function ChatShell() {
   const {
@@ -42,6 +44,7 @@ export function ChatShell() {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const isArtifactVisible = useArtifactSelector((state) => state.isVisible);
   const { setArtifact } = useArtifact();
+  const voice = useVoiceAgent({ chatId, messages, setMessages });
 
   const stopRef = useRef(stop);
   stopRef.current = stop;
@@ -111,7 +114,7 @@ export function ChatShell() {
               chatId={chatId}
               isArtifactVisible={isArtifactVisible}
               isLoading={isLoading}
-              isReadonly={isReadonly}
+              isReadonly={isReadonly || voice.status !== null}
               messages={messages}
               onEditMessage={handleEditMessage}
               regenerate={regenerate}
@@ -122,7 +125,15 @@ export function ChatShell() {
             />
 
             <div className="sticky bottom-0 z-1 mx-auto flex w-full max-w-4xl gap-2 border-t-0 bg-background px-2 pb-3 md:px-4 md:pb-4">
-              {!isReadonly && (
+              {voice.status ? (
+                <VoicePanel
+                  isMuted={voice.isMuted}
+                  onEnd={voice.end}
+                  onToggleMute={voice.toggleMute}
+                  status={voice.status}
+                />
+              ) : null}
+              {!(isReadonly || voice.status) && (
                 <MultimodalInput
                   attachments={attachments}
                   chatId={chatId}
@@ -132,6 +143,7 @@ export function ChatShell() {
                   messages={messages}
                   onCancelEdit={handleCancelEdit}
                   onModelChange={setCurrentModelId}
+                  onStartVoice={voice.start}
                   selectedModelId={currentModelId}
                   selectedVisibilityType={visibilityType}
                   sendMessage={
