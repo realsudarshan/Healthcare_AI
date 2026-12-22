@@ -49,6 +49,7 @@ import {
 } from "@/lib/ai/models";
 import type { Attachment, ChatMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import type { VoiceLanguage } from "@/lib/voice/config";
 import {
   PromptInput,
   PromptInputFooter,
@@ -90,6 +91,8 @@ function PureMultimodalInput({
   selectedModelId,
   onModelChange,
   onStartVoice,
+  onToggleVoiceLanguage,
+  voiceLanguage = "en",
   editingMessage,
   onCancelEdit,
   isLoading,
@@ -111,6 +114,8 @@ function PureMultimodalInput({
   selectedModelId: string;
   onModelChange?: (modelId: string) => void;
   onStartVoice?: () => void;
+  onToggleVoiceLanguage?: () => void;
+  voiceLanguage?: VoiceLanguage;
   editingMessage?: ChatMessage | null;
   onCancelEdit?: () => void;
   isLoading?: boolean;
@@ -688,6 +693,28 @@ function PureMultimodalInput({
                 </TooltipContent>
               </Tooltip>
             ) : null}
+            {onToggleVoiceLanguage ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    aria-label="Speak Nepali to the voice assistant"
+                    aria-pressed={voiceLanguage === "ne"}
+                    className="h-7 rounded-full px-2 text-muted-foreground text-xs transition-colors hover:bg-muted hover:text-foreground"
+                    data-testid="voice-language-button"
+                    onClick={onToggleVoiceLanguage}
+                    type="button"
+                    variant="ghost"
+                  >
+                    {voiceLanguage === "ne" ? "नेपाली" : "EN"}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  {voiceLanguage === "ne"
+                    ? "Voice assistant: you speak Nepali, it replies in English"
+                    : "Voice assistant: English. Click to speak Nepali"}
+                </TooltipContent>
+              </Tooltip>
+            ) : null}
             <ModelSelectorCompact
               onModelChange={onModelChange}
               selectedModelId={selectedModelId}
@@ -743,6 +770,9 @@ export const MultimodalInput = memo(
       return false;
     }
     if (prevProps.isLoading !== nextProps.isLoading) {
+      return false;
+    }
+    if (prevProps.voiceLanguage !== nextProps.voiceLanguage) {
       return false;
     }
     if (prevProps.onStartVoice !== nextProps.onStartVoice) {

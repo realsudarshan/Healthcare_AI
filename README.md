@@ -92,6 +92,7 @@ Signed-in users can talk to the assistant with the waveform button beside the ch
 
 - Set `DEEPGRAM_API_KEY` to a [Deepgram](https://console.deepgram.com) key with the **Member** role. A lower role cannot issue browser tokens.
 - Audio streams from the browser to Deepgram, and the conversation, including patient details, is processed there. Have consent and a data agreement in place before using real patient data.
+- The language button beside it switches between speaking English and speaking Nepali. Replies are always in English, because Deepgram has no Nepali voice.
 - The prompt, voice, model and session limits are in `lib/voice/config.ts`.
 
 ## File attachments (optional)

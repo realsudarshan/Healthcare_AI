@@ -6,6 +6,7 @@ import {
   VOICE_MAX_SESSION_MS,
   VOICE_OUTPUT_SAMPLE_RATE,
   type VoiceHistoryMessage,
+  type VoiceLanguage,
 } from "./config";
 
 export type VoiceStatus = "connecting" | "listening" | "thinking" | "speaking";
@@ -13,6 +14,7 @@ export type VoiceStatus = "connecting" | "listening" | "thinking" | "speaking";
 export type VoiceSessionOptions = {
   getToken: () => Promise<string>;
   history: VoiceHistoryMessage[];
+  language: VoiceLanguage;
   /** Called once. `error` is set when the user did not end the session. */
   onEnd: (error?: string) => void;
   onFunctionCall: (
@@ -205,6 +207,7 @@ export class VoiceSession {
           buildVoiceSettings({
             history: this.options.history,
             inputSampleRate,
+            language: this.options.language,
           })
         );
         return;

@@ -128,6 +128,7 @@ export function ChatShell() {
               {voice.status ? (
                 <VoicePanel
                   isMuted={voice.isMuted}
+                  language={voice.language}
                   onEnd={voice.end}
                   onToggleMute={voice.toggleMute}
                   status={voice.status}
@@ -144,6 +145,7 @@ export function ChatShell() {
                   onCancelEdit={handleCancelEdit}
                   onModelChange={setCurrentModelId}
                   onStartVoice={voice.start}
+                  onToggleVoiceLanguage={voice.toggleLanguage}
                   selectedModelId={currentModelId}
                   selectedVisibilityType={visibilityType}
                   sendMessage={
@@ -154,6 +156,7 @@ export function ChatShell() {
                   setMessages={setMessages}
                   status={status}
                   stop={stop}
+                  voiceLanguage={voice.language}
                 />
               )}
             </div>

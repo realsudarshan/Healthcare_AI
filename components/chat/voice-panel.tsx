@@ -2,6 +2,7 @@
 
 import { MicIcon, MicOffIcon, PhoneOffIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { VoiceLanguage } from "@/lib/voice/config";
 import type { VoiceStatus } from "@/lib/voice/session";
 import { Button } from "../ui/button";
 
@@ -14,11 +15,13 @@ const statusLabels: Record<VoiceStatus, string> = {
 
 export function VoicePanel({
   isMuted,
+  language,
   onEnd,
   onToggleMute,
   status,
 }: {
   isMuted: boolean;
+  language: VoiceLanguage;
   onEnd: () => void;
   onToggleMute: () => void;
   status: VoiceStatus;
@@ -51,6 +54,7 @@ export function VoicePanel({
           {label}
         </p>
         <p className="text-xs text-muted-foreground">
+          {language === "ne" ? "Speak Nepali; replies are in English. " : null}
           Audio is processed by Deepgram. Decision support only; check results
           on screen.
         </p>

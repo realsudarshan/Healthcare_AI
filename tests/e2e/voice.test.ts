@@ -10,6 +10,16 @@ test.describe("Voice assistant", () => {
     await expect(page.getByTestId("multimodal-input")).toBeVisible();
   });
 
+  test("the spoken language choice is remembered", async ({ page }) => {
+    await page.goto("/");
+    const toggle = page.getByTestId("voice-language-button");
+    await expect(toggle).toHaveText("EN");
+    await toggle.click();
+    await expect(toggle).toHaveText("नेपाली");
+    await page.reload();
+    await expect(toggle).toHaveText("नेपाली");
+  });
+
   test("voice APIs refuse guests", async ({ page }) => {
     await page.goto("/");
     const statuses = await page.evaluate(() =>

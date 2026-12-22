@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
 import { unstable_serialize } from "swr/infinite";
+import { useLocalStorage } from "usehooks-ts";
 import { getChatHistoryPaginationKey } from "@/components/chat/sidebar-history";
 import { initialArtifactData, useArtifact } from "@/hooks/use-artifact";
 import { guestRegex } from "@/lib/constants";
@@ -16,6 +17,7 @@ import {
   generateUUID,
   getTextFromMessage,
 } from "@/lib/utils";
+import type { VoiceLanguage } from "@/lib/voice/config";
 import { formatGuidelines, formatPatientRecords } from "@/lib/voice/on-screen";
 import { VoiceSession, type VoiceStatus } from "@/lib/voice/session";
 import { type VoiceEntry, voiceEntryToMessage } from "@/lib/voice/transcript";
@@ -69,6 +71,12 @@ export function useVoiceAgent({
 }) {
   const [status, setStatus] = useState<VoiceStatus | null>(null);
   const [isMuted, setIsMuted] = useState(false);
+  const [storedLanguage, setLanguage] = useLocalStorage<VoiceLanguage>(
+    "voice-language",
+    "en",
+    { initializeWithValue: false }
+  );
+  const language: VoiceLanguage = storedLanguage === "ne" ? "ne" : "en";
   const { data: authSession } = useSession();
   const { setArtifact } = useArtifact();
   const { mutate } = useSWRConfig();
@@ -283,6 +291,7 @@ export function useVoiceAgent({
     const session = new VoiceSession({
       getToken: async () => (await postJson("token", {})).token,
       history: toHistory(messages),
+      language,
       onEnd: (error) => {
         save();
         sessionRef.current = null;
@@ -300,7 +309,16 @@ export function useVoiceAgent({
     });
     sessionRef.current = session;
     session.start();
-  }, [authSession, chatId, messages, mutate, router, setArtifact, setMessages]);
+  }, [
+    authSession,
+    chatId,
+    language,
+    messages,
+    mutate,
+    router,
+    setArtifact,
+    setMessages,
+  ]);
 
   useEffect(() => {
     const endSession = () => sessionRef.current?.end();
@@ -315,5 +333,10 @@ export function useVoiceAgent({
     setIsMuted(!isMuted);
   }, [isMuted]);
 
-  return { end, isMuted, start, status, toggleMute };
+  const toggleLanguage = useCallback(
+    () => setLanguage(language === "ne" ? "en" : "ne"),
+    [language, setLanguage]
+  );
+
+  return { end, isMuted, language, start, status, toggleLanguage, toggleMute };
 }
