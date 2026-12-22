@@ -15,7 +15,8 @@ export type Surface =
   | "history"
   | "vote"
   | "document"
-  | "suggestions";
+  | "suggestions"
+  | "voice";
 
 export type ErrorCode = `${ErrorType}:${Surface}`;
 
@@ -30,6 +31,7 @@ export const visibilityBySurface: Record<Surface, ErrorVisibility> = {
   history: "response",
   stream: "response",
   suggestions: "response",
+  voice: "response",
   vote: "response",
 };
 
@@ -110,6 +112,11 @@ export function getMessageByErrorCode(errorCode: ErrorCode): string {
       return "You need to sign in to view this document. Please sign in and try again.";
     case "bad_request:document":
       return "The request to create or update the document was invalid. Please check your input and try again.";
+
+    case "rate_limit:voice":
+      return "You've reached the voice limit for now. Please try again later or type instead.";
+    case "offline:voice":
+      return "The voice assistant is unavailable right now. Please type instead.";
 
     default:
       return "Something went wrong. Please try again later.";

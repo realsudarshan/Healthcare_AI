@@ -2,11 +2,19 @@
 
 import NextImage from "next/image";
 import type React from "react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import {
+  fillFormFields,
+  registerXrayForm,
+  type XrayFormController,
+} from "@/lib/voice/xray-form-bridge";
 
 interface XrayFormProps {
+  initialPatientId?: string;
+  initialPatientName?: string;
   toolCallId: string;
 }
 
@@ -59,9 +67,13 @@ const selectClass =
 
 const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/png"];
 
-export function XrayForm({ toolCallId }: XrayFormProps) {
-  const [patientName, setPatientName] = useState("");
-  const [patientId, setPatientId] = useState("");
+export function XrayForm({
+  initialPatientId = "",
+  initialPatientName = "",
+  toolCallId,
+}: XrayFormProps) {
+  const [patientName, setPatientName] = useState(initialPatientName);
+  const [patientId, setPatientId] = useState(initialPatientId);
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -84,6 +96,8 @@ export function XrayForm({ toolCallId }: XrayFormProps) {
   const [narrative, setNarrative] = useState<string>("");
   const [isStreaming, setIsStreaming] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const voiceControllerRef = useRef<XrayFormController | null>(null);
 
   /**
    * Analyses pixel data to determine whether an image looks like a chest X-ray.
@@ -450,6 +464,104 @@ export function XrayForm({ toolCallId }: XrayFormProps) {
     []
   );
 
+  // Voice agent access. It can read and type here, but never submit.
+  useEffect(() => {
+    const getStatus: XrayFormController["getStatus"] = () => {
+      const prediction = result ? String(result.prediction ?? "") : undefined;
+      const isTbFinding = ["tb", "tuberculosis"].includes(
+        prediction?.toLowerCase() ?? ""
+      );
+      let step = "waiting_for_image_and_analyze_click";
+      if (isSubmitting) {
+        step = "analyzing_image";
+      } else if (contextSaved) {
+        step = "clinical_details_saved";
+      } else if (labResult) {
+        step = "labs_classified_ready_for_clinical_details";
+      } else if (result) {
+        step = isTbFinding
+          ? "xray_result_ready_for_lab_results"
+          : "xray_result_complete_no_lab_step";
+      }
+      return {
+        confidence: result ? Number(result.confidence) : undefined,
+        labClassification: labResult?.label,
+        patientId,
+        patientName,
+        prediction,
+        step,
+      };
+    };
+
+    voiceControllerRef.current = {
+      fill: (form, fields) => {
+        const formStatus = getStatus();
+        const isAfterLabs = Boolean(labResult && !contextSaved);
+        const isAvailable =
+          isAfterLabs ||
+          (form === "lab" &&
+            formStatus.step === "xray_result_ready_for_lab_results");
+
+        if (!isAvailable || isClassifying || isSavingContext) {
+          return {
+            ...formStatus,
+            error: `The ${form} form cannot be filled at this step.`,
+          };
+        }
+
+        flushSync(() => {
+          if (form === "lab") {
+            setLabConsent("accepted");
+          } else {
+            setClinicalConsent("accepted");
+          }
+        });
+
+        const element = resultRef.current?.querySelector<HTMLFormElement>(
+          `form[data-voice-form="${form}"]`
+        );
+        if (!element) {
+          return { ...formStatus, error: "The form is not on screen." };
+        }
+        element.scrollIntoView({ behavior: "smooth", block: "center" });
+
+        return {
+          ...fillFormFields(element, fields),
+          next:
+            form === "lab"
+              ? "Not submitted. The doctor must review and press Classify TB from lab results."
+              : "Not saved. The doctor must review and press Save details and diagnose with RAG. Unstated choices show form defaults.",
+          patientId,
+          patientName,
+        };
+      },
+      getStatus,
+    };
+  }, [
+    contextSaved,
+    isClassifying,
+    isSavingContext,
+    isSubmitting,
+    labResult,
+    patientId,
+    patientName,
+    result,
+  ]);
+
+  useEffect(
+    () =>
+      registerXrayForm(toolCallId, {
+        fill: (form, fields) => voiceControllerRef.current?.fill(form, fields),
+        getStatus: () =>
+          voiceControllerRef.current?.getStatus() ?? {
+            patientId: "",
+            patientName: "",
+            step: "loading",
+          },
+      }),
+    [toolCallId]
+  );
+
   if (result) {
     const prediction = String(result.prediction ?? "");
     const isNormal = prediction.toLowerCase() === "normal";
@@ -457,7 +569,10 @@ export function XrayForm({ toolCallId }: XrayFormProps) {
       prediction.toLowerCase()
     );
     return (
-      <div className="w-full space-y-4 rounded-lg border bg-card p-6 shadow-sm">
+      <div
+        className="w-full space-y-4 rounded-lg border bg-card p-6 shadow-sm"
+        ref={resultRef}
+      >
         <h3 className="text-xl font-semibold">X-Ray Result</h3>
         <div className="grid gap-6 md:grid-cols-2">
           {previewUrl ? (
@@ -753,6 +868,7 @@ function PatientMetadataForm({
   return (
     <form
       className="space-y-4 rounded-lg border bg-muted/20 p-4"
+      data-voice-form="clinical"
       onSubmit={onSubmit}
     >
       <div>
@@ -997,7 +1113,11 @@ function TbLabForm({
           “Not done”.
         </p>
       </div>
-      <form className="grid gap-4 md:grid-cols-2" onSubmit={onSubmit}>
+      <form
+        className="grid gap-4 md:grid-cols-2"
+        data-voice-form="lab"
+        onSubmit={onSubmit}
+      >
         <label className="space-y-2 text-sm font-medium">
           GeneXpert MTB complex DNA
           <select

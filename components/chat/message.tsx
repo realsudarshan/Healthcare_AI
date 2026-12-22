@@ -264,7 +264,11 @@ const PurePreviewMessage = ({
       const { toolCallId } = part;
       return (
         <div className="w-full mt-2" key={toolCallId}>
-          <XrayForm toolCallId={toolCallId} />
+          <XrayForm
+            initialPatientId={part.input?.patientId}
+            initialPatientName={part.input?.patientName}
+            toolCallId={toolCallId}
+          />
         </div>
       );
     }

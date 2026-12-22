@@ -1,7 +1,10 @@
 import { tool } from "ai";
 import type { Session } from "next-auth";
 import { z } from "zod";
-import { getPatientXrayRecordsByPatientId } from "@/lib/db/queries";
+import {
+  getPatientXrayRecords,
+  getPatientXrayRecordsByPatientId,
+} from "@/lib/db/queries";
 
 function summarizeRecord(
   record: Awaited<ReturnType<typeof getPatientXrayRecordsByPatientId>>[number]
@@ -19,6 +22,57 @@ function summarizeRecord(
   };
 }
 
+function normalizePatientId(patientId: string) {
+  return patientId.toUpperCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/**
+ * Speech-to-text may return "p 001" for "P-001". When the exact ID has no
+ * records, match ignoring case and punctuation, but only if that leaves a
+ * single patient ID, so an ambiguous ID never resolves to the wrong patient.
+ */
+async function findBySpokenId(patientId: string, userId: string) {
+  const spokenId = normalizePatientId(patientId);
+  if (!spokenId) {
+    return [];
+  }
+  const matches = (await getPatientXrayRecords({ userId })).filter(
+    (record) => normalizePatientId(record.patientId) === spokenId
+  );
+  return new Set(matches.map((record) => record.patientId)).size === 1
+    ? matches
+    : [];
+}
+
+export async function findPatientRecords({
+  matchSpokenId = false,
+  patientId,
+  userId,
+}: {
+  matchSpokenId?: boolean;
+  patientId: string;
+  userId: string;
+}) {
+  const requestedId = patientId.trim();
+  let records = await getPatientXrayRecordsByPatientId({
+    patientId: requestedId,
+    userId,
+  });
+
+  if (records.length === 0 && matchSpokenId) {
+    records = await findBySpokenId(requestedId, userId);
+  }
+
+  return {
+    count: records.length,
+    patientId: records[0]?.patientId ?? requestedId,
+    records: records.map(summarizeRecord),
+    reminder:
+      "Image data is not included in chat responses. Open Patient Records and click View to inspect the X-ray image.",
+    status: records.length > 0 ? "found" : "not_found",
+  };
+}
+
 export const getPatientRecords = ({ session }: { session: Session }) =>
   tool({
     description:
@@ -28,19 +82,7 @@ export const getPatientRecords = ({ session }: { session: Session }) =>
         return { error: "Unauthorized." };
       }
 
-      const records = await getPatientXrayRecordsByPatientId({
-        patientId: patientId.trim(),
-        userId: session.user.id,
-      });
-
-      return {
-        count: records.length,
-        patientId: patientId.trim(),
-        records: records.map(summarizeRecord),
-        reminder:
-          "Image data is not included in chat responses. Open Patient Records and click View to inspect the X-ray image.",
-        status: records.length > 0 ? "found" : "not_found",
-      };
+      return await findPatientRecords({ patientId, userId: session.user.id });
     },
     inputSchema: z.object({
       patientId: z

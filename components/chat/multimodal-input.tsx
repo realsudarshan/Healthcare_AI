@@ -5,6 +5,7 @@ import type { UIMessage } from "ai";
 import equal from "fast-deep-equal";
 import {
   ArrowUpIcon,
+  AudioLinesIcon,
   BrainIcon,
   EyeIcon,
   LockIcon,
@@ -48,6 +49,7 @@ import {
 } from "@/lib/ai/models";
 import type { Attachment, ChatMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import type { VoiceLanguage } from "@/lib/voice/config";
 import {
   PromptInput,
   PromptInputFooter,
@@ -88,6 +90,9 @@ function PureMultimodalInput({
   selectedVisibilityType,
   selectedModelId,
   onModelChange,
+  onStartVoice,
+  onToggleVoiceLanguage,
+  voiceLanguage = "en",
   editingMessage,
   onCancelEdit,
   isLoading,
@@ -108,6 +113,9 @@ function PureMultimodalInput({
   selectedVisibilityType: VisibilityType;
   selectedModelId: string;
   onModelChange?: (modelId: string) => void;
+  onStartVoice?: () => void;
+  onToggleVoiceLanguage?: () => void;
+  voiceLanguage?: VoiceLanguage;
   editingMessage?: ChatMessage | null;
   onCancelEdit?: () => void;
   isLoading?: boolean;
@@ -174,6 +182,12 @@ function PureMultimodalInput({
     recognition.start();
     setIsListening(true);
   }, [isListening, setInput]);
+
+  const handleStartVoice = useCallback(() => {
+    recognitionRef.current?.stop();
+    onStartVoice?.();
+  }, [onStartVoice]);
+
   useEffect(() => {
     if (!hasAutoFocused.current && width) {
       const timer = setTimeout(() => {
@@ -653,6 +667,54 @@ function PureMultimodalInput({
                 {isListening ? "Stop listening" : "Voice input"}
               </TooltipContent>
             </Tooltip>
+            {onStartVoice ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    aria-label="Talk to the voice assistant"
+                    className="h-7 w-7 rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    data-testid="voice-start-button"
+                    disabled={
+                      isLoading ||
+                      Boolean(editingMessage) ||
+                      status === "submitted" ||
+                      status === "streaming"
+                    }
+                    onClick={handleStartVoice}
+                    size="icon"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <AudioLinesIcon className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  Talk to the voice assistant
+                </TooltipContent>
+              </Tooltip>
+            ) : null}
+            {onToggleVoiceLanguage ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    aria-label="Speak Nepali to the voice assistant"
+                    aria-pressed={voiceLanguage === "ne"}
+                    className="h-7 rounded-full px-2 text-muted-foreground text-xs transition-colors hover:bg-muted hover:text-foreground"
+                    data-testid="voice-language-button"
+                    onClick={onToggleVoiceLanguage}
+                    type="button"
+                    variant="ghost"
+                  >
+                    {voiceLanguage === "ne" ? "नेपाली" : "EN"}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  {voiceLanguage === "ne"
+                    ? "Voice assistant: you speak Nepali, it replies in English"
+                    : "Voice assistant: English. Click to speak Nepali"}
+                </TooltipContent>
+              </Tooltip>
+            ) : null}
             <ModelSelectorCompact
               onModelChange={onModelChange}
               selectedModelId={selectedModelId}
@@ -708,6 +770,12 @@ export const MultimodalInput = memo(
       return false;
     }
     if (prevProps.isLoading !== nextProps.isLoading) {
+      return false;
+    }
+    if (prevProps.voiceLanguage !== nextProps.voiceLanguage) {
+      return false;
+    }
+    if (prevProps.onStartVoice !== nextProps.onStartVoice) {
       return false;
     }
     if (prevProps.messages.length !== nextProps.messages.length) {

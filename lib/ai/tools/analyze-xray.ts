@@ -14,5 +14,13 @@ export const analyzeXray = tool({
       .string()
       .optional()
       .describe("Optional note about what the user wants to look for."),
+    patientId: z
+      .string()
+      .optional()
+      .describe("Patient ID, only if the user already gave it."),
+    patientName: z
+      .string()
+      .optional()
+      .describe("Patient name, only if the user already gave it."),
   }),
 });

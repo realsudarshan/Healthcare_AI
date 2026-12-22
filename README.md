@@ -54,6 +54,7 @@ Roadmap for the **TB & pneumonia doctor assistant** (Next.js + FastAPI + custom 
 | `MIXROUTE_API_KEY` | For MixRoute models | Multi-model gateway |
 | `LANGCHAIN_API_URL` | For LangChain model/RAG | Custom backend |
 | `S3_*` (see `.env.example`) | No | Image/file attachments |
+| `DEEPGRAM_API_KEY` | No | Voice assistant (key needs the Member role) |
 | `REDIS_URL` | No | Resumable streams + prod IP rate limits |
 
 You can run locally with Auth + Postgres + Groq, then add S3/Redis/LangChain later.
@@ -65,18 +66,16 @@ This project keeps **AI SDK** in Next.js and puts **LangChain** in `ai-backend/`
 - Model `langchain/healthcare-rag` → `POST http://localhost:8001/v1/chat/completions`
 - Tool `searchKnowledge` → `POST http://localhost:8001/rag/search`
 
+Set up the backend's Python packages once:
+
 ```powershell
-# Terminal 1 — LangChain backend
 cd ai-backend
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8001
-
-# Terminal 2 — Next.js chatbot
-pnpm install
-pnpm dev
 ```
+
+After that, `pnpm dev` from the project root starts the backend and the Next.js app together.
 
 Set in `.env.local`:
 
@@ -86,6 +85,15 @@ LANGCHAIN_API_KEY=
 ```
 
 See [ai-backend/README.md](ai-backend/README.md) for details.
+
+## Voice assistant (optional)
+
+Signed-in users can talk to the assistant with the waveform button beside the chat box. It searches guidelines, looks up patient records, opens and fills in the X-ray forms, and creates PDF reports. It only types into forms; the clinician always presses the button that submits or saves.
+
+- Set `DEEPGRAM_API_KEY` to a [Deepgram](https://console.deepgram.com) key with the **Member** role. A lower role cannot issue browser tokens.
+- Audio streams from the browser to Deepgram, and the conversation, including patient details, is processed there. Have consent and a data agreement in place before using real patient data.
+- The language button beside it switches between speaking English and speaking Nepali. Replies are always in English, because Deepgram has no Nepali voice.
+- The prompt, voice, model and session limits are in `lib/voice/config.ts`.
 
 ## File attachments (optional)
 
@@ -106,7 +114,7 @@ Copy [`.env.example`](.env.example) to `.env.local` and fill in the values. A pl
 ```bash
 pnpm install
 pnpm db:migrate # Setup database or apply latest database changes
-pnpm dev
+pnpm dev        # Starts the app and the AI backend; Ctrl+C stops both
 ```
 
-Your app should now be running on [localhost:3000](http://localhost:3000).
+The app runs on [localhost:3000](http://localhost:3000) and the backend on port 8001. The backend needs its [one-time Python setup](#custom-models--langchain-rag) first. To run only one of them, use `pnpm dev:frontend` or `pnpm dev:backend`.
