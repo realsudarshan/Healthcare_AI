@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "voice-agent": {
+      "commit": "e8074974d40b2681b244c590703706aff12c0492",
+      "computedHash": "1ec4905fd5ea54cc2d0c305c737a08ac81268050292a89042a58ca4a929be960",
+      "skillPath": "skills/voice-agent/SKILL.md",
+      "source": "deepgram/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
