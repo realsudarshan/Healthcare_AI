@@ -43,7 +43,7 @@ pnpm exec playwright test -g "guests are asked"    # one test by name
 
 ### Chat
 
-- `app/(chat)/**/page.tsx` for `/` and `/chat/[id]` return `null`. The UI is mounted by `app/(chat)/layout.tsx` → `ChatShellRouter` → `ChatShell`, with state in `hooks/use-active-chat.tsx`. A new non-chat page under `(chat)` must be excluded in `components/chat/shell-router.tsx`, as `/patients` is.
+- `app/(chat)/**/page.tsx` for `/` and `/chat/[id]` return `null`. The UI is mounted by `app/(chat)/layout.tsx` → `ChatShellRouter` → `ChatShell`, with state in `hooks/use-active-chat.tsx`. A new non-chat page under `(chat)` must be excluded in `components/chat/shell-router.tsx`, as `/patients` is. The chat stays mounted but hidden there, so replies and voice calls continue.
 - `app/(chat)/api/chat/route.ts` runs `streamText` and persists messages to Postgres. Adding a tool means adding it to both `tools` and `activeTools` there, and rendering its result in `components/chat/message.tsx`.
 - Model IDs are `provider/model`. The prefix selects the OpenAI-compatible client in `lib/ai/providers.ts` (`groq/`, `mixroute/`, `langchain/`, `openai/`). A new model needs entries in both `chatModels` and `STATIC_CAPABILITIES` in `lib/ai/models.ts`; IDs not in `chatModels` silently fall back to `DEFAULT_CHAT_MODEL`.
 - Attachments are stored as app-relative `/api/files/...` URLs and inlined as data URLs just before the model call, because providers cannot fetch them.
@@ -74,9 +74,13 @@ The `analyzeXray` tool does no analysis; it only makes the chat render `componen
 
 - It may only type into the X-ray form, through `lib/voice/xray-form-bridge.ts`. Submitting and saving must always take a click from the clinician, so do not add a submit path.
 - Voice is billed per minute, so every voice route must call `requireVoiceUser()`, which rejects guests.
-- Nepali mode uses Nova-3 (`language: "ne"`) for listening because Flux has no Nepali. Replies stay in English, since Deepgram has no Nepali voice.
-  - The choice is kept in localStorage (`voice-language`) and read only when a session starts, by `buildVoiceSettings()`. Changing it takes effect on the next session.
-  - Nepali mode appends `NEPALI_PROMPT` to the base prompt. It makes the agent write function arguments in English with Latin letters and confirm values before filling the form. Keep that confirmation if you change the prompt, because Nepali transcription of doses, IDs and lab results is unreliable.
+- Nepali mode uses Nova-3 (`language: "ne"`) for listening because neither Flux nor any Deepgram multilingual model has Nepali, so the language cannot be detected automatically. Replies stay in English, since Deepgram has no Nepali voice.
+  - The choice is kept in localStorage (`voice-language`). During a call it changes through `VoiceSession.setLanguage()`, from the panel button or the `switch_language` function. Each change opens a new socket with a fresh token and replays the history. Do not use `UpdateListen`: Deepgram checks the 30-second token again and ends the call with "Invalid credentials", and Nova-3 only takes keyterms at session start.
+  - One prompt covers both languages. It makes the agent write function arguments in English with Latin letters and confirm values before filling the form. Keep that confirmation if you change the prompt, because transcription of doses, IDs and lab results is unreliable.
+- `lib/voice/vocabulary.ts` holds the keyterms and drug names. Nepali keyterms must be in Devanagari; Latin ones corrupt Nova-3's Nepali output. Never add patient names, since keyterms are sent to Deepgram.
+- `search_guidelines` refuses a query containing a near-miss drug name and returns `needsConfirmation`. Never replace this with silent correction.
+- `public/voice-gate-worklet.js` (on by default, `voice-focus` in localStorage) passes the person nearest the microphone and mutes quieter voices, which otherwise stop Deepgram detecting the end of a turn. It needs `autoGainControl` off. RNNoise was tried and removed: it does not affect voices and it damaged names. Echo cancellation always stays on.
+- Voice may correct the patient name or ID only before the X-ray is analyzed (`setPatient` in the form bridge).
 - For Deepgram Voice Agent API details (Settings message, function calls, barge-in), use the `voice-agent` skill in `.claude/skills/` rather than guessing the protocol.
 - Transcripts are saved as ordinary chat messages (`lib/voice/transcript.ts`).
 

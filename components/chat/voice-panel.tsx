@@ -1,6 +1,11 @@
 "use client";
 
-import { MicIcon, MicOffIcon, PhoneOffIcon } from "lucide-react";
+import {
+  AudioWaveformIcon,
+  MicIcon,
+  MicOffIcon,
+  PhoneOffIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { VoiceLanguage } from "@/lib/voice/config";
 import type { VoiceStatus } from "@/lib/voice/session";
@@ -16,14 +21,20 @@ const statusLabels: Record<VoiceStatus, string> = {
 export function VoicePanel({
   isMuted,
   language,
+  noiseFilter,
   onEnd,
+  onToggleLanguage,
   onToggleMute,
+  onToggleNoiseFilter,
   status,
 }: {
   isMuted: boolean;
   language: VoiceLanguage;
+  noiseFilter: boolean;
   onEnd: () => void;
+  onToggleLanguage: () => void;
   onToggleMute: () => void;
+  onToggleNoiseFilter: () => void;
   status: VoiceStatus;
 }) {
   const label =
@@ -59,6 +70,39 @@ export function VoicePanel({
           on screen.
         </p>
       </div>
+      <Button
+        aria-label={
+          language === "ne"
+            ? "Switch to speaking English"
+            : "Switch to speaking Nepali"
+        }
+        className="rounded-full px-3 text-xs"
+        data-testid="voice-panel-language"
+        disabled={status === "connecting"}
+        onClick={onToggleLanguage}
+        type="button"
+        variant="outline"
+      >
+        {language === "ne" ? "नेपाली" : "EN"}
+      </Button>
+      <Button
+        aria-label="Ignore background voices"
+        aria-pressed={noiseFilter}
+        className={cn("rounded-full", noiseFilter && "text-emerald-500")}
+        data-testid="voice-panel-noise-filter"
+        disabled={status === "connecting"}
+        onClick={onToggleNoiseFilter}
+        size="icon"
+        title={
+          noiseFilter
+            ? "Ignoring background voices. Stay close to the microphone."
+            : "Hearing everyone in the room"
+        }
+        type="button"
+        variant="outline"
+      >
+        <AudioWaveformIcon className="size-4" />
+      </Button>
       <Button
         aria-label={isMuted ? "Unmute microphone" : "Mute microphone"}
         aria-pressed={isMuted}

@@ -33,6 +33,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { startNavigation } from "@/lib/pending-navigation";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -70,6 +71,9 @@ export function AppSidebar({ user }: { user: User | undefined }) {
 
   const handleNavPatients = useCallback(() => {
     setOpenMobile(false);
+    if (window.location.pathname !== "/patients") {
+      startNavigation();
+    }
     router.push("/patients");
   }, [router, setOpenMobile]);
 

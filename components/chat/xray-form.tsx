@@ -536,6 +536,25 @@ export function XrayForm({
         };
       },
       getStatus,
+      setPatient: (patient) => {
+        if (result || isSubmitting) {
+          return {
+            ...getStatus(),
+            error: "The X-ray is already analyzed, so these are fixed.",
+          };
+        }
+        if (patient.patientName) {
+          setPatientName(patient.patientName);
+        }
+        if (patient.patientId) {
+          setPatientId(patient.patientId);
+        }
+        return {
+          next: "Not submitted. The doctor must check the spelling on the form.",
+          patientId: patient.patientId ?? patientId,
+          patientName: patient.patientName ?? patientName,
+        };
+      },
     };
   }, [
     contextSaved,
@@ -557,6 +576,10 @@ export function XrayForm({
             patientId: "",
             patientName: "",
             step: "loading",
+          },
+        setPatient: (patient) =>
+          voiceControllerRef.current?.setPatient(patient) ?? {
+            error: "The form is still loading.",
           },
       }),
     [toolCallId]

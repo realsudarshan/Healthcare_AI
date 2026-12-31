@@ -3,7 +3,6 @@
 import type { UseChatHelpers } from "@ai-sdk/react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { usePathname } from "next/navigation";
 import {
   createContext,
   type Dispatch,
@@ -54,8 +53,18 @@ function extractChatId(pathname: string): string | null {
   return match ? match[1] : null;
 }
 
-export function ActiveChatProvider({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
+function getMessagesKey(chatId: string) {
+  return `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/messages?chatId=${chatId}`;
+}
+
+export function ActiveChatProvider({
+  children,
+  pathname,
+}: {
+  children: ReactNode;
+  /** Path of the open chat, which may not be the page being shown. */
+  pathname: string;
+}) {
   const { setDataStream, setWaitingStatus } = useDataStream();
   const { mutate } = useSWRConfig();
 
@@ -79,13 +88,13 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
 
   const [input, setInput] = useState("");
 
-  const { data: chatData, isLoading } = useSWR(
-    isNewChat
-      ? null
-      : `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/messages?chatId=${chatId}`,
-    fetcher,
-    { revalidateOnFocus: false }
-  );
+  const {
+    data: chatData,
+    isLoading,
+    isValidating,
+  } = useSWR(isNewChat ? null : getMessagesKey(chatId), fetcher, {
+    revalidateOnFocus: false,
+  });
 
   const initialMessages: ChatMessage[] = isNewChat
     ? []
@@ -186,21 +195,27 @@ export function ActiveChatProvider({ children }: { children: ReactNode }) {
     if (loadedChatIds.current.has(chatId)) {
       return;
     }
-    if (chatData?.messages) {
+    // A cached copy can predate the latest messages, so wait for a fresh one.
+    if (chatData?.messages && !isValidating) {
       loadedChatIds.current.add(chatId);
       setMessages(chatData.messages);
     }
-  }, [chatId, chatData?.messages, setMessages]);
+  }, [chatId, chatData?.messages, isValidating, setMessages]);
 
   const prevChatIdRef = useRef(chatId);
   useEffect(() => {
     if (prevChatIdRef.current !== chatId) {
+      // Load the chat being left again if it is reopened.
+      loadedChatIds.current.delete(prevChatIdRef.current);
+      mutate(getMessagesKey(prevChatIdRef.current), undefined, {
+        revalidate: false,
+      });
       prevChatIdRef.current = chatId;
       if (isNewChat) {
         setMessages([]);
       }
     }
-  }, [chatId, isNewChat, setMessages]);
+  }, [chatId, isNewChat, mutate, setMessages]);
 
   useEffect(() => {
     if (chatData && !isNewChat) {

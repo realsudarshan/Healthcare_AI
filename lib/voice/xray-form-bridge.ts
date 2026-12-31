@@ -16,6 +16,11 @@ export type XrayFormFields = Record<string, unknown>;
 export type XrayFormController = {
   fill: (form: "lab" | "clinical", fields: XrayFormFields) => unknown;
   getStatus: () => XrayFormStatus;
+  /** Only before the X-ray is analyzed; afterwards the record is saved. */
+  setPatient: (patient: {
+    patientId?: string;
+    patientName?: string;
+  }) => unknown;
 };
 
 const controllers = new Map<string, XrayFormController>();

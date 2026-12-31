@@ -3,8 +3,10 @@ import { consumeUserLimit } from "@/lib/ratelimit";
 import { requireVoiceUser, voiceErrorResponse } from "@/lib/voice/server";
 
 const MAX_SESSIONS_PER_HOUR = 12;
+/** Changing language reconnects, which should not use up a session. */
+const MAX_SWITCHES_PER_HOUR = 30;
 
-export async function POST() {
+export async function POST(request: Request) {
   try {
     const session = await requireVoiceUser();
     const apiKey = process.env.DEEPGRAM_API_KEY;
@@ -14,11 +16,14 @@ export async function POST() {
       throw new ChatbotError("offline:voice");
     }
 
+    const body = await request.json().catch(() => null);
+    const isSwitch = body?.isSwitch === true;
+
     if (
       !(await consumeUserLimit(
-        "voice-session",
+        isSwitch ? "voice-switch" : "voice-session",
         session.user.id,
-        MAX_SESSIONS_PER_HOUR
+        isSwitch ? MAX_SWITCHES_PER_HOUR : MAX_SESSIONS_PER_HOUR
       ))
     ) {
       throw new ChatbotError("rate_limit:voice");

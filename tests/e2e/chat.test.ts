@@ -59,3 +59,24 @@ test.describe("Chat Input Features", () => {
     await expect(input).toContainText("Line 1");
   });
 });
+
+test.describe("Chat and Patient Records", () => {
+  test("the chat is still there after viewing patient records", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const input = page.getByTestId("multimodal-input");
+    await input.fill("Remember this message");
+    await page.keyboard.press("Enter");
+    const message = page.locator('[data-role="user"]');
+    await expect(message).toHaveCount(1);
+
+    await page.getByRole("button", { name: "Patient Records" }).click();
+    await page.waitForURL("**/patients");
+    await expect(input).not.toBeVisible();
+
+    await page.getByTestId("back-to-chat").click();
+    await expect(message).toBeVisible();
+    await expect(input).toBeEditable();
+  });
+});
