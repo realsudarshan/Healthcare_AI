@@ -1,48 +1,44 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
-import { useActionState, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useActionState, useEffect, useState } from "react";
 
 import { AuthForm } from "@/components/chat/auth-form";
 import { SubmitButton } from "@/components/chat/submit-button";
-import { toast } from "@/components/chat/toast";
 import { type LoginActionState, login } from "../actions";
 
+function RegisteredNotice() {
+  const registered = useSearchParams().get("registered");
+
+  if (!registered) {
+    return null;
+  }
+
+  return (
+    <output className="mt-2 block rounded-lg border border-green-600/30 bg-green-600/10 px-3 py-2 text-sm text-green-700 dark:text-green-400">
+      {registered === "verify"
+        ? "Account created. Check your email to verify your account, then sign in."
+        : "Account created. Sign in to continue."}
+    </output>
+  );
+}
+
 export default function Page() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
-  const [isSuccessful, setIsSuccessful] = useState(false);
 
   const [state, formAction] = useActionState<LoginActionState, FormData>(
     login,
     { status: "idle" }
   );
+  const isSuccessful = state.status === "success";
 
-  const { update: updateSession } = useSession();
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: router and updateSession are stable refs
   useEffect(() => {
-    if (state.status === "failed") {
-      toast({ description: "Invalid credentials!", type: "error" });
-    } else if (state.status === "invalid_data") {
-      toast({
-        description: state.message || "Failed validating your submission!",
-        type: "error",
-      });
-    } else if (state.status === "unverified_email") {
-      toast({
-        description:
-          state.message || "Please verify your email before signing in.",
-        type: "error",
-      });
-    } else if (state.status === "success") {
-      setIsSuccessful(true);
-      updateSession();
-      router.refresh();
+    if (isSuccessful) {
+      // Full page load, so no guest session or cached guest chats carry over.
+      window.location.replace(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`);
     }
-  }, [state.status, state.message]);
+  }, [isSuccessful]);
 
   const handleSubmit = (formData: FormData) => {
     setEmail(formData.get("email") as string);
@@ -55,18 +51,28 @@ export default function Page() {
       <p className="text-sm text-muted-foreground">
         Sign in to Healthcare Support to continue
       </p>
-      <AuthForm action={handleSubmit} defaultEmail={email}>
-        <SubmitButton isSuccessful={isSuccessful}>Sign in</SubmitButton>
-        <p className="text-center text-[13px] text-muted-foreground">
-          {"No account? "}
-          <Link
-            className="text-foreground underline-offset-4 hover:underline"
-            href="/register"
-          >
-            Sign up
-          </Link>
-        </p>
-      </AuthForm>
+      <Suspense fallback={null}>
+        <RegisteredNotice />
+      </Suspense>
+      <div className="mt-4">
+        <AuthForm
+          action={handleSubmit}
+          defaultEmail={email}
+          error={state.message}
+          passwordAutoComplete="current-password"
+        >
+          <SubmitButton isSuccessful={isSuccessful}>Sign in</SubmitButton>
+          <p className="text-center text-[13px] text-muted-foreground">
+            {"No account? "}
+            <Link
+              className="text-foreground underline-offset-4 hover:underline"
+              href="/register"
+            >
+              Sign up
+            </Link>
+          </p>
+        </AuthForm>
+      </div>
     </>
   );
 }

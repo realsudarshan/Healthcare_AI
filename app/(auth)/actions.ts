@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { isDevelopmentEnvironment } from "@/lib/constants";
 import { createUser, createVerificationToken, getUser } from "@/lib/db/queries";
 
 import { signIn } from "./auth";
@@ -86,7 +87,10 @@ export const login = async (
       }
     }
 
-    return { status: "failed" };
+    return {
+      message: "Couldn't sign you in. Check your email and password.",
+      status: "failed",
+    };
   }
 };
 
@@ -133,9 +137,9 @@ export const register = async (
       `[EMAIL MOCK] Please verify your email for ${validatedData.email}. URL: ${verificationUrl}`
     );
 
+    // Sign-in does not require a verified email in development (see auth.ts).
     return {
-      message: "Please check your email to verify your account.",
-      status: "requires_verification",
+      status: isDevelopmentEnvironment ? "success" : "requires_verification",
     };
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -145,6 +149,9 @@ export const register = async (
       return { message: firstError, status: "invalid_data" };
     }
 
-    return { status: "failed" };
+    return {
+      message: "Couldn't create your account. Please try again.",
+      status: "failed",
+    };
   }
 };
