@@ -13,7 +13,7 @@ export default async function PatientsPage() {
   const records = await getPatientXrayRecords({ userId: session.user.id });
 
   return (
-    <div className="flex h-full w-full flex-col overflow-y-auto p-4 md:p-8">
+    <div className="flex h-full w-full flex-col overflow-y-auto p-4 pb-44 md:p-8 md:pb-44">
       <div className="mx-auto w-full max-w-6xl">
         <h1 className="mb-8 text-3xl font-bold tracking-tight">
           Patient Diagnostic Records

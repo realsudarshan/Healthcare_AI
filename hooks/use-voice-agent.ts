@@ -11,6 +11,7 @@ import { useLocalStorage } from "usehooks-ts";
 import { getChatHistoryPaginationKey } from "@/components/chat/sidebar-history";
 import { initialArtifactData, useArtifact } from "@/hooks/use-artifact";
 import { guestRegex } from "@/lib/constants";
+import { isNavigating } from "@/lib/pending-navigation";
 import type { ChatMessage } from "@/lib/types";
 import {
   fetchWithErrorHandlers,
@@ -62,33 +63,59 @@ function optionalText(value: unknown) {
 
 export function useVoiceAgent({
   chatId,
+  isHidden,
   messages,
   setMessages,
+  showChat,
 }: {
   chatId: string;
+  isHidden: boolean;
   messages: ChatMessage[];
   setMessages: UseChatHelpers<ChatMessage>["setMessages"];
+  /** Brings the chat back on screen if another page is covering it. */
+  showChat: () => void;
 }) {
   const [status, setStatus] = useState<VoiceStatus | null>(null);
   const [isMuted, setIsMuted] = useState(false);
+  const [savedChatId, setSavedChatId] = useState<string | null>(null);
   const [storedLanguage, setLanguage] = useLocalStorage<VoiceLanguage>(
     "voice-language",
     "en",
     { initializeWithValue: false }
   );
   const language: VoiceLanguage = storedLanguage === "ne" ? "ne" : "en";
+  const [noiseFilter, setNoiseFilter] = useLocalStorage("voice-focus", true, {
+    initializeWithValue: false,
+  });
   const { data: authSession } = useSession();
   const { setArtifact } = useArtifact();
   const { mutate } = useSWRConfig();
   const router = useRouter();
   const sessionRef = useRef<VoiceSession | null>(null);
   const chatIdRef = useRef(chatId);
+  const showChatRef = useRef(showChat);
+
+  useEffect(() => {
+    showChatRef.current = showChat;
+  }, [showChat]);
 
   useEffect(() => {
     chatIdRef.current = chatId;
     // Leaving the chat (or the page) ends its voice session.
     return () => sessionRef.current?.end();
   }, [chatId]);
+
+  // Gives a saved conversation its own address, once its page is on screen.
+  useEffect(() => {
+    if (
+      savedChatId === chatId &&
+      !isHidden &&
+      !isNavigating() &&
+      window.location.pathname === `${BASE_PATH}/`
+    ) {
+      window.history.replaceState({}, "", `${BASE_PATH}/chat/${chatId}`);
+    }
+  }, [chatId, isHidden, savedChatId]);
 
   const start = useCallback(() => {
     if (sessionRef.current) {
@@ -148,12 +175,7 @@ export function useVoiceAgent({
           await postJson("transcript", body, {
             keepalive: JSON.stringify(body).length < 20_000,
           });
-          if (
-            chatIdRef.current === chatId &&
-            window.location.pathname === `${BASE_PATH}/`
-          ) {
-            window.history.replaceState({}, "", `${BASE_PATH}/chat/${chatId}`);
-          }
+          setSavedChatId(chatId);
           mutate(unstable_serialize(getChatHistoryPaginationKey));
         } catch (error) {
           // Keep the turns so the next save retries them.
@@ -201,6 +223,7 @@ export function useVoiceAgent({
         });
         save();
         if (chatIdRef.current === chatId) {
+          showChatRef.current();
           setArtifact({
             ...initialArtifactData,
             content: report.content,
@@ -229,15 +252,19 @@ export function useVoiceAgent({
       switch (name) {
         case "search_guidelines": {
           const query = String(args.query ?? "");
-          const { chunks } = await postJson(
+          const result = await postJson(
             "tools",
-            { name, query },
+            {
+              drugNamesConfirmed: args.drugNamesConfirmed === true,
+              name,
+              query,
+            },
             { signal }
           );
-          if (chunks.length > 0 && !signal.aborted) {
-            addAssistantText(formatGuidelines(query, chunks));
+          if (result.chunks.length > 0 && !signal.aborted) {
+            addAssistantText(formatGuidelines(query, result.chunks));
           }
-          return { chunks };
+          return result;
         }
         case "get_patient_records": {
           const result = await postJson(
@@ -251,6 +278,7 @@ export function useVoiceAgent({
           return { ...result, records: result.records.slice(0, 5) };
         }
         case "open_xray_form":
+          showChatRef.current();
           addEntry({
             id: generateUUID(),
             kind: "xray-form",
@@ -261,10 +289,19 @@ export function useVoiceAgent({
             next: "The doctor must check the details, attach the image and press Analyze Radiograph.",
             status: "form_shown",
           };
+        case "correct_patient_details":
+          showChatRef.current();
+          return (
+            getActiveXrayForm()?.setPatient({
+              patientId: optionalText(args.patientId)?.slice(0, 128),
+              patientName: optionalText(args.patientName)?.slice(0, 256),
+            }) ?? { error: "No X-ray form is open." }
+          );
         case "get_xray_form_status":
           return getActiveXrayForm()?.getStatus() ?? { step: "no_form_open" };
         case "fill_lab_results":
         case "fill_clinical_details":
+          showChatRef.current();
           return (
             getActiveXrayForm()?.fill(
               name === "fill_lab_results" ? "lab" : "clinical",
@@ -283,15 +320,27 @@ export function useVoiceAgent({
             status: "started",
           };
         }
+        case "switch_language": {
+          // A switch opens a new connection, so this reply is dropped
+          // and onLanguage announces the change instead.
+          const isSwitched = await session.setLanguage(
+            args.language === "nepali" ? "ne" : "en"
+          );
+          return isSwitched
+            ? { status: "switched" }
+            : { error: "The language could not be changed. It is unchanged." };
+        }
         default:
           return { error: `Unknown function ${name}.` };
       }
     };
 
     const session = new VoiceSession({
-      getToken: async () => (await postJson("token", {})).token,
+      getToken: async (isSwitch) =>
+        (await postJson("token", { isSwitch })).token,
       history: toHistory(messages),
       language,
+      noiseFilter,
       onEnd: (error) => {
         save();
         sessionRef.current = null;
@@ -302,10 +351,16 @@ export function useVoiceAgent({
         }
       },
       onFunctionCall,
+      onLanguage: (next) => {
+        setLanguage(next);
+        session.say(
+          `The language is now ${next === "ne" ? "Nepali" : "English"}. Please go ahead.`
+        );
+      },
       onReplyDone: save,
       onStatus: setStatus,
       onText,
-      workletUrl: `${BASE_PATH}/voice-capture-worklet.js`,
+      publicUrl: BASE_PATH,
     });
     sessionRef.current = session;
     session.start();
@@ -315,8 +370,10 @@ export function useVoiceAgent({
     language,
     messages,
     mutate,
+    noiseFilter,
     router,
     setArtifact,
+    setLanguage,
     setMessages,
   ]);
 
@@ -333,10 +390,37 @@ export function useVoiceAgent({
     setIsMuted(!isMuted);
   }, [isMuted]);
 
-  const toggleLanguage = useCallback(
-    () => setLanguage(language === "ne" ? "en" : "ne"),
-    [language, setLanguage]
-  );
+  const toggleLanguage = useCallback(async () => {
+    const next = language === "ne" ? "en" : "ne";
+    const session = sessionRef.current;
+    if (!session) {
+      setLanguage(next);
+      return;
+    }
+    // During a call the choice is saved by onLanguage, once it has worked.
+    if (!(await session.setLanguage(next)) && sessionRef.current === session) {
+      toast.error("The language could not be changed. Please try again.");
+    }
+  }, [language, setLanguage]);
 
-  return { end, isMuted, language, start, status, toggleLanguage, toggleMute };
+  const toggleNoiseFilter = useCallback(async () => {
+    const session = sessionRef.current;
+    if (!session || (await session.setNoiseFilter(!noiseFilter))) {
+      setNoiseFilter(!noiseFilter);
+    } else if (sessionRef.current === session) {
+      toast.error("The noise filter could not be changed.");
+    }
+  }, [noiseFilter, setNoiseFilter]);
+
+  return {
+    end,
+    isMuted,
+    language,
+    noiseFilter,
+    start,
+    status,
+    toggleLanguage,
+    toggleMute,
+    toggleNoiseFilter,
+  };
 }

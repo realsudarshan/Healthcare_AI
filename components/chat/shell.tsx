@@ -1,5 +1,8 @@
 "use client";
 
+import { ArrowLeftIcon } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useActiveChat } from "@/hooks/use-active-chat";
 import {
@@ -10,6 +13,7 @@ import {
 import { useVoiceAgent } from "@/hooks/use-voice-agent";
 import type { Attachment, ChatMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { Button } from "../ui/button";
 import { Artifact } from "./artifact";
 import { ChatHeader } from "./chat-header";
 import { DataStreamHandler } from "./data-stream-handler";
@@ -18,7 +22,14 @@ import { Messages } from "./messages";
 import { MultimodalInput } from "./multimodal-input";
 import { VoicePanel } from "./voice-panel";
 
-export function ChatShell() {
+export function ChatShell({
+  chatPath,
+  isHidden,
+}: {
+  chatPath: string;
+  /** Another page is on screen; only the call controls are shown. */
+  isHidden: boolean;
+}) {
   const {
     chatId,
     messages,
@@ -44,7 +55,19 @@ export function ChatShell() {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const isArtifactVisible = useArtifactSelector((state) => state.isVisible);
   const { setArtifact } = useArtifact();
-  const voice = useVoiceAgent({ chatId, messages, setMessages });
+  const router = useRouter();
+  const showChat = useCallback(() => {
+    if (isHidden) {
+      router.push(chatPath);
+    }
+  }, [chatPath, isHidden, router]);
+  const voice = useVoiceAgent({
+    chatId,
+    isHidden,
+    messages,
+    setMessages,
+    showChat,
+  });
 
   const stopRef = useRef(stop);
   stopRef.current = stop;
@@ -93,9 +116,44 @@ export function ChatShell() {
     setInput("");
   }, [editingMessage, input, regenerate, setInput, setMessages]);
 
+  const voicePanel = voice.status ? (
+    <VoicePanel
+      isMuted={voice.isMuted}
+      language={voice.language}
+      noiseFilter={voice.noiseFilter}
+      onEnd={voice.end}
+      onToggleLanguage={voice.toggleLanguage}
+      onToggleMute={voice.toggleMute}
+      onToggleNoiseFilter={voice.toggleNoiseFilter}
+      status={voice.status}
+    />
+  ) : null;
+
+  const inlineVoicePanel = isHidden ? null : voicePanel;
+
   return (
     <>
-      <div className="flex h-dvh w-full flex-row overflow-hidden">
+      {isHidden && (voicePanel || messages.length > 0) ? (
+        <div className="fixed right-4 bottom-4 z-40 flex w-[calc(100%-2rem)] max-w-xl flex-col items-end gap-2">
+          <Button
+            asChild
+            className="rounded-full bg-background shadow-[var(--shadow-float)]"
+            variant="outline"
+          >
+            <Link data-testid="back-to-chat" href={chatPath}>
+              <ArrowLeftIcon className="size-4" />
+              Back to chat
+            </Link>
+          </Button>
+          {voicePanel}
+        </div>
+      ) : null}
+      <div
+        className={cn(
+          "h-dvh w-full flex-row overflow-hidden",
+          isHidden ? "hidden" : "flex"
+        )}
+      >
         <div
           className={cn(
             "flex min-w-0 flex-col bg-sidebar transition-[width] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
@@ -125,15 +183,7 @@ export function ChatShell() {
             />
 
             <div className="sticky bottom-0 z-1 mx-auto flex w-full max-w-4xl gap-2 border-t-0 bg-background px-2 pb-3 md:px-4 md:pb-4">
-              {voice.status ? (
-                <VoicePanel
-                  isMuted={voice.isMuted}
-                  language={voice.language}
-                  onEnd={voice.end}
-                  onToggleMute={voice.toggleMute}
-                  status={voice.status}
-                />
-              ) : null}
+              {inlineVoicePanel}
               {!(isReadonly || voice.status) && (
                 <MultimodalInput
                   attachments={attachments}
